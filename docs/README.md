@@ -66,10 +66,3 @@ InstallerX Revived Pro is an Android Gradle project.
 - Android SDK / Android Studio with the required platform and build tools installed.
 - GitHub Packages credentials for the snapshot `miuix` dependency.
 
-### GitHub Packages Authentication
-
-Add your GitHub username and a classic personal access token with the `read:packages` scope to your global Gradle properties file (`~/.gradle/gradle.properties` on Linux/macOS or `%USERPROFILE%\.gradle\gradle.properties` on Windows):
-
-```properties
-gpr.user=YOUR_GITHUB_USERNAME
-gpr.key=YOUR_PERSONAL_ACCESS_TOKEN
