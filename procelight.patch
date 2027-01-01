@@ -1,0 +1,176 @@
+diff --git a/app/src/main/java/com/rosan/installer/ui/family/md3/installer/components/PositionDialog.kt b/app/src/main/java/com/rosan/installer/ui/family/md3/installer/components/PositionDialog.kt
+index f08597e..bd28232 100644
+--- a/app/src/main/java/com/rosan/installer/ui/family/md3/installer/components/PositionDialog.kt
++++ b/app/src/main/java/com/rosan/installer/ui/family/md3/installer/components/PositionDialog.kt
+@@ -1,5 +1,8 @@
+ package com.rosan.installer.ui.family.md3.installer.components
+ 
++import android.os.Build
++import android.view.WindowManager
++import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.animation.animateContentSize
+ import androidx.compose.animation.core.Spring
+ import androidx.compose.animation.core.animateDpAsState
+@@ -68,7 +71,10 @@ fun PositionDialog(
+     rightButton: @Composable (() -> Unit)? = null,
+ ) {
+     Dialog(onDismissRequest = onDismissRequest, properties = properties) {
+-        WindowBlurEffect(useBlur = useBlur)
++        WindowBlurEffect(useBlur = useBlur, blurRadius = 80)
++        val context = LocalContext.current
++        val frosted = useBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
++            context.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
+         Box(
+             modifier = Modifier
+                 .fillMaxSize()
+@@ -88,7 +94,7 @@ fun PositionDialog(
+                 Surface(
+                     modifier = modifier,
+                     shape = shape,
+-                    color = containerColor,
++                    color = if (frosted) containerColor.copy(alpha = 0.78f) else containerColor,
+                     tonalElevation = tonalElevation,
+                 ) {
+                     Box(
+diff --git a/app/src/main/java/com/rosan/installer/ui/family/md3/installer/dialog/inner/InstallConfirmDialog.kt b/app/src/main/java/com/rosan/installer/ui/family/md3/installer/dialog/inner/InstallConfirmDialog.kt
+index 54dc5c6..eec908e 100644
+--- a/app/src/main/java/com/rosan/installer/ui/family/md3/installer/dialog/inner/InstallConfirmDialog.kt
++++ b/app/src/main/java/com/rosan/installer/ui/family/md3/installer/dialog/inner/InstallConfirmDialog.kt
+@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.dp
+@@ -32,6 +34,11 @@ import com.rosan.installer.ui.feature.installer.InstallerViewModel
+ fun installConfirmDialog(viewModel: InstallerViewModel): DialogParams {
+     val sessionInfo = viewModel.uiState.value.stage as? InstallerStage.InstallConfirm ?: return DialogParams()
+ 
++    val packageManager = LocalContext.current.packageManager
++    val isInstalled = remember(sessionInfo.packageName) {
++        runCatching { packageManager.getPackageInfo(sessionInfo.packageName, 0) }.isSuccess
++    }
++
+     return DialogParams(
+         icon = DialogInnerParams(DialogParamsType.InstallerConfirm.id) {
+             Box(
+@@ -92,8 +99,12 @@ fun installConfirmDialog(viewModel: InstallerViewModel): DialogParams {
+                 stringResource(R.string.install_anyway)
+             } else if (sessionInfo.requestType == ConfirmationRequestType.PRE_APPROVAL) {
+                 stringResource(R.string.pre_approve)
+-            } else {
++            } else if (sessionInfo.requestType == ConfirmationRequestType.PERMISSIONS) {
+                 stringResource(R.string.confirm)
++            } else if (isInstalled) {
++                stringResource(R.string.update)
++            } else {
++                stringResource(R.string.install)
+             }
+ 
+             listOf(
+diff --git a/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/PreferredPage.kt b/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/PreferredPage.kt
+index 751c8dd..cfaedcd 100644
+--- a/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/PreferredPage.kt
++++ b/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/PreferredPage.kt
+@@ -226,7 +226,7 @@ fun PreferredPage(
+             // --- Global Settings Group ---
+             item {
+                 SegmentedColumn(
+-                    title = stringResource(R.string.personalization),
++                    title = stringResource(R.string.section_appearance),
+                 ) {
+                     item {
+                         NavigationItemWidget(
+@@ -238,6 +238,12 @@ fun PreferredPage(
+                             },
+                         )
+                     }
++                }
++            }
++            item {
++                SegmentedColumn(
++                    title = stringResource(R.string.section_install),
++                ) {
+                     item {
+                         NavigationItemWidget(
+                             icon = AppIcons.InstallMode,
+@@ -264,7 +270,7 @@ fun PreferredPage(
+             // --- Basic Settings Group ---
+             item {
+                 SegmentedColumn(
+-                    title = stringResource(R.string.basic),
++                    title = stringResource(R.string.section_system),
+                 ) {
+                     item {
+                         SwitchWidget(
+diff --git a/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/about/AboutPage.kt b/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/about/AboutPage.kt
+index 291aeac..82e41b1 100644
+--- a/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/about/AboutPage.kt
++++ b/app/src/main/java/com/rosan/installer/ui/family/md3/settings/preferred/about/AboutPage.kt
+@@ -123,6 +123,44 @@ fun AboutPage(useBlur: Boolean, viewModel: AboutViewModel = koinViewModel()) {
+                     StatusWidget(viewModel, useBlur)
+                 }
+             }
++            item {
++                SegmentedColumn(
++                    title = stringResource(R.string.procelight_port),
++                ) {
++                    item {
++                        NavigationItemWidget(
++                            icon = AppIcons.Download,
++                            title = "Procelight",
++                            description = stringResource(R.string.procelight_by),
++                            onClick = { uriHandler.openUri("https://t.me/techprocelight") },
++                        )
++                    }
++                    item {
++                        NavigationItemWidget(
++                            icon = AppIcons.ViewSourceCode,
++                            title = "Telegram",
++                            description = "t.me/techprocelight",
++                            onClick = { uriHandler.openUri("https://t.me/techprocelight") },
++                        )
++                    }
++                    item {
++                        NavigationItemWidget(
++                            icon = AppIcons.Update,
++                            title = "YouTube",
++                            description = "Tech Prinslit",
++                            onClick = { uriHandler.openUri("https://www.youtube.com/results?search_query=Tech+Prinslit") },
++                        )
++                    }
++                }
++            }
++            item {
++                Text(
++                    text = stringResource(R.string.original_authors),
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
++                )
++            }
+             item {
+                 SegmentedColumn(
+                     title = stringResource(R.string.about),
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 7cc8bf3..3441a1e 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1040,4 +1040,10 @@
+     <string name="network_app_name_resources">APK resources</string>
+     <string name="network_app_name_server_desc">Use the server filename for faster analysis.</string>
+     <string name="network_app_name_resources_desc">Read the app name from APK resources. Analysis may be slower.</string>
++    <string name="procelight_port">Procelight port</string>
++    <string name="procelight_by">Ported and packaged by Procelight</string>
++    <string name="original_authors">InstallerX Revived by wxxsfxyzm and contributors, originally by iamr0s. GPL-3.0.</string>
++    <string name="section_appearance">Appearance</string>
++    <string name="section_install">Install and uninstall</string>
++    <string name="section_system">System and permissions</string>
+ </resources>
