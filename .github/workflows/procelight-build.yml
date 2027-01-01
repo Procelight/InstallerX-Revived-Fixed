@@ -20,6 +20,14 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
+      - name: Checkout Procelight patch
+        uses: actions/checkout@v4
+        with:
+          path: .procelight
+
+      - name: Apply Procelight patch
+        run: git apply --verbose .procelight/procelight.patch
+
       - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
